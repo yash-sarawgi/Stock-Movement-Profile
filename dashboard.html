@@ -1,0 +1,1814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>QuantEdge v3</title>
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+/* ── Reset & base ─────────────────────────────────────────────── */
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#08090b;--sur:#10131a;--card:#141820;--bor:#1c2235;
+  --mut:#222840;--txt:#dce4f5;--dim:#5a6480;--faint:#2a3050;
+  --grn:#2dd4a0;--red:#f5566a;--amb:#f5b942;--blu:#4d9fff;
+  --pur:#9d70ff;--tel:#22d3ee;--pink:#f472b6;
+  --grn-bg:rgba(45,212,160,.1);--red-bg:rgba(245,86,106,.1);
+  --amb-bg:rgba(245,185,66,.1);--blu-bg:rgba(77,159,255,.1);
+}
+html,body{height:100%;background:var(--bg);color:var(--txt);
+  font-family:'Inter',system-ui,sans-serif;font-size:12.5px;line-height:1.5;overflow:hidden}
+::-webkit-scrollbar{width:3px;height:3px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--mut);border-radius:2px}
+.mono{font-family:'JetBrains Mono','Fira Code',monospace}
+
+/* ── Layout ──────────────────────────────────────────────────── */
+#shell{display:flex;flex-direction:column;height:100vh}
+#topbar{display:flex;align-items:center;gap:8px;padding:0 14px;height:46px;
+  background:var(--sur);border-bottom:1px solid var(--bor);flex-shrink:0;flex-wrap:wrap}
+#tabs{display:flex;gap:2px;padding:4px 14px;background:var(--sur);
+  border-bottom:1px solid var(--bor);flex-shrink:0;align-items:center}
+#workspace{flex:1;overflow:hidden;display:flex;flex-direction:column}
+#content{flex:1;overflow-y:auto;padding:12px;display:grid;grid-gap:10px}
+
+/* ── Grid helpers ────────────────────────────────────────────── */
+.g2{grid-template-columns:1fr 1fr}
+.g3{grid-template-columns:2fr 1fr 1fr}
+.g4{grid-template-columns:1fr 1fr 1fr 1fr}
+.gcenter{max-width:900px;margin:0 auto;width:100%;grid-column:1/-1}
+.span2{grid-column:span 2}
+.span3{grid-column:span 3}
+.spana{grid-column:1/-1}
+@media(max-width:1050px){.g3{grid-template-columns:1fr 1fr}.g4{grid-template-columns:1fr 1fr}}
+@media(max-width:680px){.g3,.g4,.g2{grid-template-columns:1fr}}
+
+/* ── Panel ───────────────────────────────────────────────────── */
+.panel{background:var(--card);border:1px solid var(--bor);border-radius:8px;
+  padding:14px;display:flex;flex-direction:column;gap:0;min-width:0}
+.panel-hdr{display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:10px;flex-wrap:wrap;gap:6px}
+.panel-title{font-size:10px;font-weight:600;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--dim)}
+.src-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;
+  background:var(--faint);border:1px solid var(--bor);border-radius:12px;
+  font-size:9px;color:var(--dim);font-family:monospace;white-space:nowrap}
+.src-badge .dot{width:5px;height:5px;border-radius:50%;background:var(--grn)}
+
+/* ── Buttons & tabs ──────────────────────────────────────────── */
+.btn{padding:3px 9px;border-radius:4px;border:1px solid var(--bor);
+  background:transparent;color:var(--dim);cursor:pointer;font-size:10.5px;
+  transition:.12s;white-space:nowrap}
+.btn:hover:not(:disabled){color:var(--txt);border-color:var(--mut)}
+.btn.on{background:var(--blu);color:#fff;border-color:var(--blu)}
+.btn.on-sm{background:var(--mut);color:var(--txt)}
+.btn:disabled{opacity:.3;cursor:not-allowed}
+.btn.live-on{background:rgba(45,212,160,.15);color:var(--grn);border-color:rgba(45,212,160,.4)}
+.tab{display:flex;align-items:center;gap:5px;padding:5px 11px;border-radius:5px;
+  border:1px solid transparent;color:var(--dim);cursor:pointer;font-size:11px;
+  background:transparent;transition:.12s}
+.tab:hover{color:var(--txt)}
+.tab.on{background:var(--card);border-color:var(--bor);color:var(--txt)}
+.tab svg{width:12px;height:12px;flex-shrink:0}
+
+/* ── Inputs ──────────────────────────────────────────────────── */
+input[type=text],input[type=password],input[type=date]{
+  background:var(--sur);border:1px solid var(--bor);color:var(--txt);
+  border-radius:4px;padding:4px 9px;font-size:11px;outline:none;transition:.12s}
+input:focus{border-color:var(--blu)}
+
+/* ── Color utils ─────────────────────────────────────────────── */
+.g{color:var(--grn)}.r{color:var(--red)}.a{color:var(--amb)}.b{color:var(--blu)}
+.p{color:var(--pur)}.d{color:var(--dim)}.t{color:var(--tel)}
+
+/* ── Pills ───────────────────────────────────────────────────── */
+.pill{display:inline-flex;align-items:center;padding:2px 7px;
+  border-radius:12px;font-size:9.5px;font-weight:500;white-space:nowrap}
+.pill-g{background:var(--grn-bg);color:var(--grn);border:1px solid rgba(45,212,160,.25)}
+.pill-r{background:var(--red-bg);color:var(--red);border:1px solid rgba(245,86,106,.25)}
+.pill-a{background:var(--amb-bg);color:var(--amb);border:1px solid rgba(245,185,66,.25)}
+.pill-b{background:var(--blu-bg);color:var(--blu);border:1px solid rgba(77,159,255,.25)}
+.pill-d{background:var(--faint);color:var(--dim);border:1px solid var(--bor)}
+
+/* ── Stat rows ───────────────────────────────────────────────── */
+.sr{display:flex;justify-content:space-between;align-items:center;
+  padding:3.5px 0;border-bottom:1px solid rgba(255,255,255,.035)}
+.sr:last-child{border:none}
+.sr .k{color:var(--dim);font-size:11px;display:flex;align-items:center;gap:4px}
+.sr .v{font-family:monospace;font-size:11px}
+
+/* ── Tooltip trigger ──────────────────────────────────────────── */
+.has-tip{cursor:help;border-bottom:1px dashed rgba(90,100,128,.5)}
+.has-tip:hover{border-bottom-color:var(--dim)}
+.tip-icon{display:inline-flex;align-items:center;justify-content:center;
+  width:12px;height:12px;border-radius:50%;background:var(--mut);
+  color:var(--dim);font-size:8px;font-weight:700;cursor:help;flex-shrink:0;
+  transition:.12s;font-style:normal;line-height:1;vertical-align:middle}
+.tip-icon:hover{background:var(--blu);color:#fff}
+
+/* ── Global tooltip ──────────────────────────────────────────── */
+#tooltip{position:fixed;z-index:9999;background:#0d1020;border:1px solid var(--blu);
+  border-radius:8px;padding:12px 14px;max-width:300px;pointer-events:none;
+  opacity:0;transition:opacity .15s;box-shadow:0 8px 32px rgba(0,0,0,.7)}
+#tooltip.show{opacity:1}
+#tt-title{font-size:11px;font-weight:600;color:var(--blu);margin-bottom:6px}
+#tt-what{font-size:11px;color:var(--txt);margin-bottom:5px;line-height:1.5}
+#tt-implies{font-size:10.5px;color:var(--amb);margin-bottom:5px;line-height:1.5}
+#tt-calc{font-size:10px;color:var(--dim);line-height:1.5;font-family:monospace}
+
+/* ── Prob bars ───────────────────────────────────────────────── */
+.pb{display:flex;align-items:center;gap:8px;padding:3.5px 0}
+.pb-lbl{font-size:11px;color:var(--dim);width:180px;flex-shrink:0}
+.pb-wrap{flex:1;height:4px;background:var(--faint);border-radius:2px;overflow:hidden}
+.pb-fill{height:100%;border-radius:2px;transition:width .5s}
+.pb-val{font-size:10.5px;font-family:monospace;width:34px;text-align:right}
+
+/* ── Pattern card ────────────────────────────────────────────── */
+.pat-card{border:1px solid var(--bor);border-radius:7px;padding:11px 13px;
+  background:var(--sur);transition:.15s}
+.pat-card.today{border-color:rgba(77,159,255,.4);background:rgba(77,159,255,.04)}
+.pat-card.bull-pat{border-color:rgba(45,212,160,.35);background:rgba(45,212,160,.04)}
+.pat-card.bear-pat{border-color:rgba(245,86,106,.35);background:rgba(245,86,106,.04)}
+.pat-name{font-size:11.5px;font-weight:600;margin-bottom:2px}
+.pat-stats{display:flex;gap:12px;flex-wrap:wrap;margin-top:5px}
+.pat-stat{text-align:center}
+.pat-stat .sv{font-size:13px;font-family:monospace;font-weight:600}
+.pat-stat .sk{font-size:9px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim)}
+.pat-bar{height:3px;border-radius:2px;margin-top:6px;background:var(--faint);overflow:hidden}
+.pat-bar-fill{height:100%;border-radius:2px;transition:width .5s}
+.pat-hist{display:flex;align-items:flex-end;gap:1px;height:40px;margin-top:8px}
+.pat-hist-bar{flex:1;border-radius:1px 1px 0 0;min-height:2px}
+
+/* ── Live panel ──────────────────────────────────────────────── */
+.z-card{background:var(--sur);border-radius:7px;padding:10px;flex:1}
+.z-val{font-size:22px;font-family:monospace;font-weight:700;margin:3px 0 1px}
+.z-sub{font-size:10px;color:var(--dim)}
+.signal-line{display:flex;gap:7px;padding:3px 0;font-size:11px}
+.signal-line .arr{color:var(--blu);flex-shrink:0}
+
+/* ── Live dot ────────────────────────────────────────────────── */
+.ldot{display:inline-block;width:7px;height:7px;border-radius:50%;
+  background:var(--grn);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+/* ── Tables ──────────────────────────────────────────────────── */
+table{width:100%;border-collapse:collapse;font-size:11px}
+th{color:var(--dim);font-weight:500;text-align:left;padding:4px 6px;
+   border-bottom:1px solid var(--bor)}
+td{padding:3.5px 6px;border-bottom:1px solid rgba(255,255,255,.04)}
+td:last-child,th:last-child{text-align:right}
+tr:hover td{background:rgba(255,255,255,.02)}
+
+/* ── Charts ──────────────────────────────────────────────────── */
+#price-chart{height:290px;border-radius:5px;overflow:hidden}
+canvas{display:block}
+
+/* ── Mini stat grid ──────────────────────────────────────────── */
+.ms-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:7px;margin-top:8px}
+.ms{background:var(--sur);border-radius:6px;padding:8px 10px}
+.ms-lbl{font-size:9.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--dim);margin-bottom:3px}
+.ms-val{font-size:13.5px;font-family:monospace;font-weight:600}
+
+/* ── Search ──────────────────────────────────────────────────── */
+#sw{position:relative}
+#sd{position:absolute;top:calc(100% + 4px);left:0;width:260px;
+  background:var(--sur);border:1px solid var(--bor);border-radius:7px;
+  z-index:500;max-height:240px;overflow-y:auto;box-shadow:0 8px 40px rgba(0,0,0,.7);display:none}
+.si{padding:7px 13px;cursor:pointer;display:flex;gap:8px;align-items:center}
+.si:hover{background:var(--mut)}
+.si .ss{font-family:monospace;font-size:12px;font-weight:700;flex-shrink:0}
+.si .sn{font-size:10.5px;color:var(--dim);flex:1;overflow:hidden;text-overflow:ellipsis}
+
+/* ── Modal ───────────────────────────────────────────────────── */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:800;
+  display:none;align-items:center;justify-content:center}
+.modal-bg.open{display:flex}
+.modal{background:var(--sur);border:1px solid var(--bor);border-radius:10px;
+  width:100%;max-width:480px;max-height:88vh;overflow-y:auto;margin:16px}
+.mhdr{display:flex;justify-content:space-between;align-items:center;
+  padding:15px 16px;border-bottom:1px solid var(--bor);
+  position:sticky;top:0;background:var(--sur);z-index:1}
+.mbody{padding:16px;display:flex;flex-direction:column;gap:14px}
+
+/* ── Scrollable inner sections ────────────────────────────────── */
+.scroll-y{overflow-y:auto;flex:1}
+.divider{height:1px;background:var(--bor);margin:10px 0}
+
+/* ── Interval warning ────────────────────────────────────────── */
+.iv-note{font-size:9.5px;color:var(--amb);font-family:monospace;padding:2px 0}
+
+/* ── Loading state ───────────────────────────────────────────── */
+@keyframes shimmer{from{opacity:.3}to{opacity:.7}}
+.loading-text{color:var(--dim);font-size:11px;animation:shimmer 1.2s ease-in-out infinite alternate}
+</style>
+</head>
+<body>
+<div id="shell">
+
+<!-- TOP BAR -->
+<div id="topbar">
+  <!-- Logo -->
+  <div style="display:flex;align-items:center;gap:6px;margin-right:4px;flex-shrink:0">
+    <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="var(--blu)" stroke-width="2">
+      <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+    </svg>
+    <span style="font-weight:700;font-size:13px;letter-spacing:-.2px">QuantEdge</span>
+    <span style="font-size:9px;color:var(--dim);font-family:monospace">v3</span>
+  </div>
+
+  <!-- Search -->
+  <div id="sw">
+    <input id="si" type="text" value="SPY" placeholder="SPY, RELIANCE…"
+      style="width:150px" autocomplete="off" spellcheck="false">
+    <div id="sd"></div>
+  </div>
+
+  <!-- Interval -->
+  <div style="display:flex;gap:2px;align-items:center" id="iv-btns">
+    <span class="d" style="font-size:10px;margin-right:3px">Interval</span>
+    <button class="btn" data-iv="1m" data-max="7">1m</button>
+    <button class="btn" data-iv="5m" data-max="60">5m</button>
+    <button class="btn" data-iv="15m" data-max="60">15m</button>
+    <button class="btn" data-iv="30m" data-max="60">30m</button>
+    <button class="btn" data-iv="1h" data-max="730">1h</button>
+    <button class="btn on" data-iv="1d" data-max="9999">1D</button>
+  </div>
+
+  <!-- Period -->
+  <div style="display:flex;gap:2px;align-items:center" id="pd-btns">
+    <span class="d" style="font-size:10px;margin-right:3px">Period</span>
+    <button class="btn" data-days="7">7D</button>
+    <button class="btn" data-days="30">1M</button>
+    <button class="btn" data-days="90">3M</button>
+    <button class="btn" data-days="180">6M</button>
+    <button class="btn on" data-days="365">1Y</button>
+    <button class="btn" data-days="730">2Y</button>
+  </div>
+
+  <!-- Period cap note -->
+  <span id="iv-note" class="iv-note" style="display:none"></span>
+
+  <!-- Date range -->
+  <div style="display:flex;align-items:center;gap:5px">
+    <span class="d" style="font-size:10px">From</span>
+    <input type="date" id="fd" style="width:126px">
+    <span class="d" style="font-size:10px">To</span>
+    <input type="date" id="td" style="width:126px">
+  </div>
+
+  <!-- Right controls -->
+  <div style="margin-left:auto;display:flex;gap:6px;align-items:center;flex-shrink:0">
+    <button id="live-btn" class="btn" onclick="toggleLive()">
+      <span id="ldot-el">●</span> LIVE
+    </button>
+    <button class="btn" onclick="openSettings()" title="API Keys">
+      <svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="vertical-align:middle">
+        <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+      </svg>
+      Keys
+    </button>
+    <span id="status-el" class="d" style="font-size:10.5px;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+  </div>
+</div>
+
+<!-- TABS -->
+<div id="tabs">
+  <button class="tab on" onclick="setTab('overview')">
+    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+    Overview
+  </button>
+  <button class="tab" onclick="setTab('patterns')">
+    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+    Patterns & Prediction
+  </button>
+  <button class="tab" onclick="setTab('stats')">
+    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+    Statistics
+  </button>
+  <button class="tab" onclick="setTab('prob')">
+    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+    Probabilities
+  </button>
+  <button class="tab" onclick="setTab('regime')">
+    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+    Regime
+  </button>
+  <button class="tab" onclick="setTab('mc')">
+    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+    Monte Carlo
+  </button>
+
+  <span id="range-badge" class="src-badge" style="margin-left:auto;display:none">
+    <span class="dot"></span>
+    <span id="range-txt"></span>
+  </span>
+</div>
+
+<!-- CONTENT -->
+<div id="workspace">
+  <div id="content" class="g3"></div>
+</div>
+
+</div><!-- #shell -->
+
+<!-- TOOLTIP -->
+<div id="tooltip">
+  <div id="tt-title"></div>
+  <div id="tt-what"></div>
+  <div id="tt-implies"></div>
+  <div id="tt-calc"></div>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div id="settings-modal" class="modal-bg" onclick="if(event.target===this)closeSettings()">
+  <div class="modal">
+    <div class="mhdr">
+      <span style="font-weight:600;font-size:13px">API Keys</span>
+      <button class="btn" onclick="closeSettings()">✕</button>
+    </div>
+    <div class="mbody">
+      <div style="color:var(--dim);font-size:11px;line-height:1.6">
+        <span style="color:var(--grn)">●</span> yfinance is always active — no key required.<br>
+        Keys below unlock live data from additional sources.
+      </div>
+      <div id="key-status" style="display:flex;gap:5px;flex-wrap:wrap"></div>
+      <div id="key-fields" style="display:flex;flex-direction:column;gap:12px"></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;
+        padding-top:12px;border-top:1px solid var(--bor)">
+        <label style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--dim);cursor:pointer">
+          <input type="checkbox" id="persist-cb" checked> Persist to .keys file
+        </label>
+        <button class="btn on" id="save-btn" onclick="saveKeys()">Save Keys</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════════
+const API = 'http://localhost:5000';
+const INTERVAL_MAX = {
+  '1m':7,'2m':60,'5m':60,'15m':60,'30m':60,'1h':730,'1d':9999
+};
+let S = {
+  symbol:'SPY', interval:'1d', days:365, fromDate:null, toDate:null,
+  tab:'overview', live:false, data:null, quote:null, liveData:null, loading:false
+};
+let _chart = null, _liveTimer = null, _searchTimer = null;
+const _kv = {};
+
+// ═══════════════════════════════════════════════════════════════════
+// TOOLTIP DEFINITIONS
+// ═══════════════════════════════════════════════════════════════════
+const TIPS = {
+  pct_up_days:{
+    title:"% Up Days",
+    what:"Percentage of trading days where Close > Open.",
+    implies:"Above 50% = slight bullish bias in the instrument. Useful baseline for any directional bet.",
+    calc:"Count(close>open) / Total days × 100"
+  },
+  o2c_mean:{
+    title:"Open-to-Close Mean",
+    what:"Average return from market open to market close per day.",
+    implies:"A positive mean means the intraday move tends to be upward. Even +0.05%/day compounds significantly.",
+    calc:"Mean( (Close - Open) / Open ) over all days"
+  },
+  o2c_std:{
+    title:"Open-to-Close Std Dev",
+    what:"Standard deviation of daily open-to-close returns. Measures intraday volatility.",
+    implies:"Higher std = wider daily range = bigger opportunity AND risk. 1σ move = mean ± this value on a typical day.",
+    calc:"StdDev( (Close - Open) / Open )"
+  },
+  o2h_mean:{
+    title:"Open-to-High Mean",
+    what:"Average maximum favorable move from the open — how far up the price goes intraday.",
+    implies:"This is your average MFE (Maximum Favorable Excursion). Key for setting profit targets.",
+    calc:"Mean( (High - Open) / Open )"
+  },
+  o2l_mean:{
+    title:"Open-to-Low Mean",
+    what:"Average maximum adverse move from the open — how far down price dips intraday.",
+    implies:"Negative number = average MAE (Maximum Adverse Excursion). Key for stop-loss placement.",
+    calc:"Mean( (Low - Open) / Open )"
+  },
+  gap_mean:{
+    title:"Average Overnight Gap",
+    what:"Average % difference between today's open and yesterday's close.",
+    implies:"Persistent positive gap mean = overnight drift or after-hours activity. Negative = bearish overnight tendency.",
+    calc:"Mean( (Open_today - Close_yesterday) / Close_yesterday )"
+  },
+  mae_mean:{
+    title:"Avg MAE (Max Adverse Excursion)",
+    what:"Average worst intraday drawdown from the open price.",
+    implies:"A stop tighter than this value (as % from open) will be hit on an average day. Use p25/p75 for smarter stop placement.",
+    calc:"Mean( (Low - Open) / Open ) — always negative"
+  },
+  mfe_mean:{
+    title:"Avg MFE (Max Favorable Excursion)",
+    what:"Average best intraday gain from the open price.",
+    implies:"The average maximum profit available if you bought at open. Compare to your typical profit target.",
+    calc:"Mean( (High - Open) / Open ) — always positive"
+  },
+  range_mean:{
+    title:"Avg Daily Range %",
+    what:"Average High-Low range as % of Open. Also known as intraday volatility.",
+    implies:"Wider range = more intraday opportunity. Useful to size positions — don't set stops narrower than half this.",
+    calc:"Mean( (High - Low) / Open )"
+  },
+  cvr_mean:{
+    title:"Close-vs-Range (CVR) Mean",
+    what:"Where the close sits within the day's range. 1.0 = closed at high. 0.0 = closed at low. 0.5 = middle.",
+    implies:">0.6 = bullish closes on average (price tends to end near the top). <0.4 = bearish closes.",
+    calc:"Mean( (Close - Low) / (High - Low) )"
+  },
+  rv_ann:{
+    title:"Annualised Realized Volatility",
+    what:"Standard deviation of daily log-returns scaled to a 252-trading-day year.",
+    implies:"Benchmark: SPY ~15-18% normal. >25% = elevated. >35% = stressed. Drives option pricing.",
+    calc:"StdDev(log(Close/Close_prev)) × √252"
+  },
+  rv_parkinson:{
+    title:"Parkinson Volatility",
+    what:"Volatility estimate using High-Low range only. More efficient than close-to-close.",
+    implies:"Higher than C-to-C RV = intraday swings are larger than overnight moves imply.",
+    calc:"√( Mean( (log(H/L))² / (4×ln2) ) × 252 )"
+  },
+  tail_2s:{
+    title:"Tail Frequency >2σ",
+    what:"How often daily returns exceed 2 standard deviations in either direction.",
+    implies:"Normal distribution predicts 4.55%. Higher = fat tails / leptokurtosis. Fat tails = more extreme moves than models expect.",
+    calc:"Count(|return| > 2×σ) / Total days. Expected under normal: 4.55%"
+  },
+  atr14_pct:{
+    title:"ATR-14 as % of Price",
+    what:"14-day Average True Range divided by current price. Normalised measure of volatility.",
+    implies:"A 1% ATR means price moves ~1% per day on average including gaps. Use for position sizing: risk = ATR × contracts.",
+    calc:"Mean(TrueRange, 14 days) / Close_price. TrueRange = max(H-L, |H-Prev C|, |L-Prev C|)"
+  },
+  vol_autocorr1:{
+    title:"Volatility Autocorrelation (lag 1)",
+    what:"Correlation between today's absolute return and yesterday's absolute return.",
+    implies:"Positive = volatile days cluster together (GARCH effect). Negative = volatility mean-reverts quickly.",
+    calc:"Autocorr( |log_return|, lag=1 )"
+  },
+  skew:{
+    title:"Return Skewness",
+    what:"Asymmetry of the return distribution. 0 = symmetric. Positive = more big up days. Negative = more big down days.",
+    implies:"Most equity indices have negative skew (crashes are larger than rallies). Positive skew is rarer and desirable.",
+    calc:"Third standardized moment: E[(X-μ)³] / σ³"
+  },
+  kurt:{
+    title:"Excess Kurtosis",
+    what:"'Fat-tailedness' of the distribution vs normal. 0 = normal. Positive = fatter tails (more extreme events).",
+    implies:"Most financial assets have positive excess kurtosis (>0). Higher = more extreme moves that models underestimate.",
+    calc:"Fourth standardized moment minus 3: E[(X-μ)⁴]/σ⁴ - 3"
+  },
+  p_green:{
+    title:"P(Close Green)",
+    what:"Unconditional probability that a random day closes above its open.",
+    implies:"Baseline edge. 55% = roughly equivalent to a coin flip with slight bull bias. The starting point for all conditional analysis.",
+    calc:"Count(Close > Open) / Total days"
+  },
+  p_fill_gap_up:{
+    title:"P(Gap Up Fills)",
+    what:"Probability that after gapping up, price comes back to trade at or below yesterday's close during the session.",
+    implies:"High fill rate (>65%) = gaps tend to be faded. Low rate (<40%) = gap-and-go behaviour. Affects gap trading strategy.",
+    calc:"Of days with gap>0.2%: Count(Low ≤ Prev_Close × 1.001) / Count(gap up days)"
+  },
+  p_close_top_q:{
+    title:"P(Close in Top Quartile)",
+    what:"Probability the close is in the top 25% of the day's High-Low range.",
+    implies:">40% = bullish intraday structure. The market tends to finish strong. Supports buying into weakness.",
+    calc:"Count(CVR > 0.75) / Total days. CVR = (Close-Low)/(High-Low)"
+  },
+  open_eq_low:{
+    title:"Open = Low Setup",
+    what:"The open price equals (within 0.05%) the intraday low.",
+    implies:"All selling happened at the open — buyers immediately took control. Historically a strong bullish signal on most instruments.",
+    calc:"Open ≤ Low × 1.0005. Next-day O→C computed over all historical occurrences."
+  },
+  open_eq_high:{
+    title:"Open = High Setup",
+    what:"The open price equals (within 0.05%) the intraday high.",
+    implies:"All buying happened at the open — sellers took control immediately. Strong bearish signal.",
+    calc:"Open ≥ High × 0.9995. Next-day forward return distribution shown."
+  },
+  gap_up_large:{
+    title:"Large Gap Up (>1%)",
+    what:"Price opened more than 1% above yesterday's close.",
+    implies:"Tests gap-and-go (continuation) vs gap-fill (fade) behaviour. Win rate and avg return tell you which dominates.",
+    calc:"(Open - Prev_Close) / Prev_Close > 1.0%"
+  },
+  inside_day:{
+    title:"Inside Day (Compression)",
+    what:"Today's entire High-Low range is contained within yesterday's range.",
+    implies:"Price is 'coiling' — compression often precedes expansion. Watch for a breakout on the following session.",
+    calc:"High ≤ Prev_High AND Low ≥ Prev_Low"
+  },
+  strong_trend_up:{
+    title:"Strong Trend Day Up",
+    what:"Close is in the top 15% of the day's range (CVR > 0.85).",
+    implies:"Classic trend day up. Momentum tends to carry into next session. Follow-through probability elevated.",
+    calc:"(Close - Low) / (High - Low) > 0.85"
+  },
+  cvr_trend:{
+    title:"Close-vs-Range (CVR)",
+    what:"Position of close within the daily High-Low range.",
+    implies:"CVR near 1.0 = closed at high (bullish). Near 0.0 = closed at low (bearish). Near 0.5 = indecision.",
+    calc:"(Close - Low) / (High - Low). Range: 0 to 1"
+  },
+  win_rate:{
+    title:"Historical Win Rate",
+    what:"% of times this setup led to a positive return on the NEXT trading day.",
+    implies:">55% = slight edge. >65% = significant edge. Remember: win rate alone is not enough — must consider avg win/loss ratio too.",
+    calc:"Count(next_day_return > 0) / Count(setup_occurred)"
+  },
+  avg_fwd_ret:{
+    title:"Avg Next-Day Return",
+    what:"The average Open-to-Close return on the day AFTER this setup occurred.",
+    implies:"This is the historical 'expected value' of trading this setup. Positive = bullish edge, negative = bearish edge.",
+    calc:"Mean( (Next_Close - Next_Open) / Next_Open ) over all setup occurrences"
+  },
+  vol_regime:{
+    title:"Volatility Regime",
+    what:"Current volatility state relative to the long-run average.",
+    implies:"Compressed = low vol, beware breakouts. Normal = regular conditions. Expanded = elevated risk, widen stops.",
+    calc:"Compare 21-day RV to full-period RV. <70% = compressed, >140% = expanded."
+  },
+  hmm:{
+    title:"HMM Hidden States",
+    what:"A Hidden Markov Model learns 3 latent volatility states from return data.",
+    implies:"Current state tells you which risk environment you're in. High-vol state = wider stops, smaller size.",
+    calc:"Gaussian HMM with 3 components fit to log-returns. States ordered by volatility level."
+  },
+  var95:{
+    title:"Value at Risk (95%)",
+    what:"The worst 5% of simulated outcomes at the end of the horizon. Negative number.",
+    implies:"With 95% confidence, your loss won't exceed |VaR| × position value. Standard risk management metric.",
+    calc:"5th percentile of simulated end-of-horizon returns across all Monte Carlo paths."
+  },
+  cvar95:{
+    title:"CVaR / Expected Shortfall (95%)",
+    what:"Average loss in the worst 5% of scenarios. Always worse than VaR.",
+    implies:"More conservative than VaR. Tells you the average magnitude of your worst-case scenarios.",
+    calc:"Mean( returns ≤ VaR_95 ) across all simulated paths."
+  },
+};
+
+// ═══════════════════════════════════════════════════════════════════
+// TOOLTIP ENGINE
+// ═══════════════════════════════════════════════════════════════════
+const tt = document.getElementById('tooltip');
+let _ttTimer = null;
+
+document.addEventListener('mouseover', e => {
+  const el = e.target.closest('[data-tip]');
+  if (!el) return;
+  const key = el.dataset.tip;
+  const def = TIPS[key];
+  if (!def) return;
+  clearTimeout(_ttTimer);
+  document.getElementById('tt-title').textContent   = def.title;
+  document.getElementById('tt-what').textContent    = '📊 ' + def.what;
+  document.getElementById('tt-implies').textContent = '→ ' + def.implies;
+  document.getElementById('tt-calc').textContent    = 'Calc: ' + def.calc;
+  _posTooltip(e);
+  tt.classList.add('show');
+});
+
+document.addEventListener('mousemove', e => {
+  if (tt.classList.contains('show')) _posTooltip(e);
+});
+
+document.addEventListener('mouseout', e => {
+  if (!e.target.closest('[data-tip]')) return;
+  clearTimeout(_ttTimer);
+  _ttTimer = setTimeout(() => tt.classList.remove('show'), 100);
+});
+
+function _posTooltip(e) {
+  const W = window.innerWidth, H = window.innerHeight;
+  let x = e.clientX + 14, y = e.clientY - 10;
+  tt.style.left = '0px'; tt.style.top = '0px';
+  const tw = tt.offsetWidth, th = tt.offsetHeight;
+  if (x + tw > W - 10) x = e.clientX - tw - 14;
+  if (y + th > H - 10) y = H - th - 10;
+  tt.style.left = x + 'px'; tt.style.top = y + 'px';
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// FETCH
+// ═══════════════════════════════════════════════════════════════════
+async function get(url) {
+  const r = await fetch(url);
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+async function load() {
+  if (S.loading) return;
+  S.loading = true;
+  status('Loading…');
+
+  const maxDays = INTERVAL_MAX[S.interval] || 365;
+  const days    = Math.min(S.days, maxDays);
+
+  const qs = new URLSearchParams({interval: S.interval, days, cache: 'true'});
+  if (S.fromDate) qs.set('from_date', S.fromDate);
+  if (S.toDate)   qs.set('to_date',   S.toDate);
+
+  try {
+    const [analytics, quote] = await Promise.allSettled([
+      get(`${API}/api/analytics/${enc(S.symbol)}?${qs}`),
+      get(`${API}/api/quote/${enc(S.symbol)}`),
+    ]);
+
+    if (analytics.status === 'rejected') {
+      status('❌ ' + analytics.reason.message, true);
+      S.loading = false; return;
+    }
+    S.data  = analytics.value;
+    S.quote = quote.status === 'fulfilled' ? quote.value : null;
+    status('');
+    renderAll();
+    updateRangeBadge();
+  } catch(e) {
+    status('❌ ' + e.message, true);
+  }
+  S.loading = false;
+}
+
+function enc(s) { return encodeURIComponent(s); }
+function status(msg, err=false) {
+  const el = document.getElementById('status-el');
+  el.textContent = msg;
+  el.style.color = err ? 'var(--red)' : 'var(--dim)';
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// RENDER DISPATCH
+// ═══════════════════════════════════════════════════════════════════
+function renderAll() {
+  const content = document.getElementById('content');
+  while (content.firstChild) content.removeChild(content.firstChild);
+  _chart = null;
+
+  const d = S.data;
+  if (!d) return;
+
+  const tab = S.tab;
+  content.className = tab === 'overview'  ? 'g3' :
+                      tab === 'patterns'  ? 'g2' :
+                      tab === 'stats'     ? 'g2' :
+                      tab === 'prob'      ? 'g2' :
+                      tab === 'regime'    ? 'g2' :
+                      tab === 'mc'        ? '' : 'g2';
+
+  if (tab === 'overview')  drawOverview(content, d);
+  if (tab === 'patterns')  drawPatterns(content, d);
+  if (tab === 'stats')     drawStats(content, d);
+  if (tab === 'prob')      drawProb(content, d);
+  if (tab === 'regime')    drawRegime(content, d);
+  if (tab === 'mc')        drawMC(content, d);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// SOURCE BADGE HELPER
+// ═══════════════════════════════════════════════════════════════════
+function srcBadge(source) {
+  if (!source) return '';
+  return `<span class="src-badge" title="${source}">
+    <span class="dot"></span>
+    ${source.split(' ')[0]}
+  </span>`;
+}
+
+function updateRangeBadge() {
+  const d = S.data;
+  if (!d) return;
+  document.getElementById('range-badge').style.display = '';
+  document.getElementById('range-txt').textContent =
+    `${d.date_range?.start} → ${d.date_range?.end} · ${d.n_days}d · ${d.interval} · ${(d.source||'').split(' ')[0]}`;
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// OVERVIEW TAB
+// ═══════════════════════════════════════════════════════════════════
+function drawOverview(c, d) {
+  // Price panel — full width
+  const pp = panel('');
+  pp.className = 'panel spana';
+  const q   = S.quote || {};
+  const chg = q.change_pct;
+  pp.innerHTML = `
+    <div class="panel-hdr">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <span style="font-size:18px;font-weight:700">${S.symbol}</span>
+        <span class="mono" style="font-size:22px;color:${chg>=0?'var(--grn)':'var(--red)'}">
+          ${q.price ? fp(q.price) : '—'}
+        </span>
+        ${chg!=null?`<span class="mono ${chg>=0?'g':'r'}" style="font-size:13px">
+          ${chg>=0?'+':''}${(chg*100).toFixed(2)}%</span>`:''}
+        <span class="pill ${pillClass(d.regime?.latest_trend)}">${d.regime?.latest_trend||'?'}</span>
+        <span class="pill ${pillClass(d.volatility?.vol_regime)}">vol: ${d.volatility?.vol_regime||'?'}</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        ${srcBadge(d.source)}
+        <span class="d" style="font-size:10px">${d.n_days} days · ${d.interval}</span>
+      </div>
+    </div>
+    <div id="price-chart"></div>
+    <div class="ms-grid">
+      ${ms('% Up Days', pct2(d.returns?.pct_up_days), cs(d.returns?.pct_up_days-0.5), 'pct_up_days')}
+      ${ms('Avg O→C', pct3(d.returns?.o2c_mean), cs(d.returns?.o2c_mean), 'o2c_mean')}
+      ${ms('Avg Range', pct3(d.returns?.range_mean), '', 'range_mean')}
+      ${ms('Ann. RV', pct2(d.volatility?.rv_ann), '', 'rv_ann')}
+      ${ms('Avg MAE', pct3(d.returns?.mae_mean), 'r', 'mae_mean')}
+      ${ms('Avg MFE', pct3(d.returns?.mfe_mean), 'g', 'mfe_mean')}
+    </div>`;
+  c.appendChild(pp);
+  initChart(d);
+
+  // Stats panel
+  c.appendChild(buildStatsPanel(d));
+
+  // Live inference
+  const lp = panel('Live inference'); lp.id = 'live-panel';
+  drawLiveInner(lp, S.liveData);
+  c.appendChild(lp);
+
+  // Today's patterns (mini preview)
+  const tp = panel('Today\'s setups');
+  drawTodaySetupsMini(tp, d.patterns?.today_setups || []);
+  c.appendChild(tp);
+
+  // ToD
+  const todP = panel('Time-of-day profile');
+  drawToD(todP, d.time_of_day || {});
+  c.appendChild(todP);
+
+  // Prob summary
+  const probP = panel('Probability summary');
+  drawProbMini(probP, d.probabilities || {}, d.source);
+  c.appendChild(probP);
+}
+
+function buildStatsPanel(d) {
+  const p = panel('Core statistics');
+  p.innerHTML = `
+    <div class="panel-hdr">
+      <span class="panel-title">Core statistics</span>${srcBadge(d.source)}
+    </div>
+    <div class="d" style="font-size:9.5px;margin-bottom:6px;text-transform:uppercase;letter-spacing:.08em">Returns</div>
+    ${sr('% Up days',     pct2(d.returns?.pct_up_days),    cs(d.returns?.pct_up_days-0.5),'pct_up_days')}
+    ${sr('O→C mean',      pct3(d.returns?.o2c_mean),       cs(d.returns?.o2c_mean),'o2c_mean')}
+    ${sr('O→C std',       pct3(d.returns?.o2c_std),        '','o2c_std')}
+    ${sr('O→H mean',      pct3(d.returns?.o2h_mean),       'g','o2h_mean')}
+    ${sr('O→L mean',      pct3(d.returns?.o2l_mean),       'r','o2l_mean')}
+    ${sr('Avg gap',       pct3(d.returns?.gap_mean),       cs(d.returns?.gap_mean),'gap_mean')}
+    ${sr('Avg MAE',       pct3(d.returns?.mae_mean),       'r','mae_mean')}
+    ${sr('Avg MFE',       pct3(d.returns?.mfe_mean),       'g','mfe_mean')}
+    ${sr('CVR mean',      rat(d.returns?.cvr_mean),        '','cvr_mean')}
+    <div class="divider"></div>
+    <div class="d" style="font-size:9.5px;margin-bottom:6px;text-transform:uppercase;letter-spacing:.08em">Volatility</div>
+    ${sr('Ann. RV (C→C)', pct2(d.volatility?.rv_ann),     '','rv_ann')}
+    ${sr('Parkinson RV',  pct2(d.volatility?.rv_parkinson),'','rv_parkinson')}
+    ${sr('ATR-14 %',      pct3(d.volatility?.atr14_pct),  '','atr14_pct')}
+    ${sr('Tail >2σ',      pct2(d.volatility?.tail_2s),    d.volatility?.tail_2s>0.07?'r':'g','tail_2s')}
+    ${sr('Vol AC(1)',      rat(d.volatility?.vol_autocorr1),'','vol_autocorr1')}`;
+  return p;
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// PATTERNS & PREDICTION TAB  ← KEY NEW FEATURE
+// ═══════════════════════════════════════════════════════════════════
+function drawPatterns(c, d) {
+  const pats  = d.patterns?.patterns     || {};
+  const today = d.patterns?.today_setups || [];
+
+  // TODAY'S SETUPS — what fired today
+  const todayP = panel('');
+  todayP.className = 'panel spana';
+  todayP.innerHTML = `
+    <div class="panel-hdr">
+      <span class="panel-title">Today's active setups
+        <span style="font-size:9px;background:var(--faint);border:1px solid var(--bor);
+          border-radius:10px;padding:2px 8px;margin-left:6px;color:var(--dim)">
+          ${today.length} matched
+        </span>
+      </span>
+      <div style="display:flex;align-items:center;gap:8px">
+        ${srcBadge(d.source)}
+        <span class="d" style="font-size:10px">Based on last available session · ${d.n_days}d history</span>
+      </div>
+    </div>`;
+  if (today.length === 0) {
+    todayP.innerHTML += `<div class="d" style="font-size:11px;padding:10px 0">
+      No strong setups detected for latest session. Check back after market open.</div>`;
+  } else {
+    const grid = document.createElement('div');
+    grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:4px';
+    today.forEach(s => {
+      const el = document.createElement('div');
+      const sigClass = s.signal==='bullish'?'bull-pat':s.signal==='bearish'?'bear-pat':'';
+      el.className = `pat-card today ${sigClass}`;
+      const wr  = s.win_rate  != null ? Math.round(s.win_rate*100)+'%'  : '—';
+      const avg = s.avg_fwd_ret != null ? (s.avg_fwd_ret>0?'+':'')+(s.avg_fwd_ret*100).toFixed(2)+'%' : '—';
+      const sigColor = s.signal==='bullish'?'var(--grn)':s.signal==='bearish'?'var(--red)':'var(--amb)';
+      el.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
+          <span class="pat-name" data-tip="${s.setup_id}"
+            style="color:${sigColor}">${s.label}</span>
+          <span class="tip-icon" data-tip="${s.setup_id}">?</span>
+        </div>
+        <div class="d" style="font-size:10px;line-height:1.5;margin-bottom:8px">${s.desc.slice(0,100)}…</div>
+        <div class="pat-stats">
+          <div class="pat-stat">
+            <div class="sv" style="color:${sigColor}">${avg}</div>
+            <div class="sk">Avg next-day</div>
+          </div>
+          <div class="pat-stat">
+            <div class="sv" data-tip="win_rate" style="color:${(s.win_rate||0)>0.55?'var(--grn)':(s.win_rate||0)<0.45?'var(--red)':'var(--amb)'}">${wr}</div>
+            <div class="sk">Win rate</div>
+          </div>
+          <div class="pat-stat">
+            <div class="sv d">${s.n}</div>
+            <div class="sk">Occurrences</div>
+          </div>
+        </div>
+        <div class="pat-bar">
+          <div class="pat-bar-fill" style="width:${Math.min(Math.abs((s.avg_fwd_ret||0)*2000),100)}%;
+            background:${sigColor}"></div>
+        </div>`;
+      grid.appendChild(el);
+    });
+    todayP.appendChild(grid);
+  }
+  c.appendChild(todayP);
+
+  // ALL HISTORICAL PATTERNS
+  const allP = panel('');
+  allP.className = 'panel spana';
+  allP.innerHTML = `
+    <div class="panel-hdr">
+      <span class="panel-title">All historical setup statistics</span>
+      <span class="d" style="font-size:10px">Sorted by avg next-day return magnitude</span>
+    </div>`;
+
+  const patList = Object.entries(pats)
+    .sort((a,b) => Math.abs(b[1].avg_fwd_ret||0) - Math.abs(a[1].avg_fwd_ret||0));
+
+  if (patList.length === 0) {
+    allP.innerHTML += `<div class="d" style="font-size:11px">Need more data for pattern analysis.</div>`;
+  } else {
+    const grid = document.createElement('div');
+    grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-top:4px';
+    patList.forEach(([sid, pat]) => {
+      const isToday = today.some(t => t.setup_id === sid);
+      const el = document.createElement('div');
+      const sigClass = (pat.avg_fwd_ret||0)>0.003?'bull-pat':(pat.avg_fwd_ret||0)<-0.003?'bear-pat':'';
+      el.className = `pat-card ${sigClass} ${isToday?'today':''}`;
+      const avgR = pat.avg_fwd_ret;
+      const sigC = (avgR||0)>0?'var(--grn)':(avgR||0)<0?'var(--red)':'var(--amb)';
+      const avgW = pat.avg_win != null ? (pat.avg_win*100).toFixed(2)+'%' : '—';
+      const avgL = pat.avg_loss!= null ? (pat.avg_loss*100).toFixed(2)+'%' : '—';
+
+      // Mini histogram
+      const maxC = Math.max(...(pat.hist_counts||[1]));
+      const histBars = (pat.hist_counts||[]).map((cnt,i) => {
+        const bin = pat.hist_bins?.[i] || 0;
+        const h   = Math.round((cnt/maxC)*36) + 2;
+        const col = bin >= 0 ? 'var(--grn)' : 'var(--red)';
+        return `<div class="pat-hist-bar" style="height:${h}px;background:${col};opacity:.6"></div>`;
+      }).join('');
+
+      el.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:4px">
+          <span class="pat-name" data-tip="${sid}">${pat.label}</span>
+          <div style="display:flex;align-items:center;gap:6px">
+            ${isToday?'<span class="pill pill-b" style="font-size:8px">TODAY</span>':''}
+            <span class="tip-icon" data-tip="${sid}">?</span>
+          </div>
+        </div>
+        <div class="pat-stats">
+          <div class="pat-stat">
+            <div class="sv" style="color:${sigC}">${avgR!=null?((avgR>0?'+':'')+(avgR*100).toFixed(2)+'%'):'—'}</div>
+            <div class="sk" data-tip="avg_fwd_ret">Avg next-day</div>
+          </div>
+          <div class="pat-stat">
+            <div class="sv" style="color:${(pat.win_rate||0)>0.55?'var(--grn)':(pat.win_rate||0)<0.45?'var(--red)':'var(--amb)'}">
+              ${pat.win_rate!=null?Math.round(pat.win_rate*100)+'%':'—'}</div>
+            <div class="sk" data-tip="win_rate">Win rate</div>
+          </div>
+          <div class="pat-stat">
+            <div class="sv g">${avgW}</div><div class="sk">Avg win</div>
+          </div>
+          <div class="pat-stat">
+            <div class="sv r">${avgL}</div><div class="sk">Avg loss</div>
+          </div>
+          <div class="pat-stat">
+            <div class="sv d">${pat.n}</div><div class="sk">n days</div>
+          </div>
+        </div>
+        <div style="margin:6px 0 3px;font-size:10px;color:var(--dim)">
+          p25: <span class="mono">${pct3(pat.p25)}</span> &nbsp;
+          p75: <span class="mono">${pct3(pat.p75)}</span> &nbsp;
+          worst: <span class="r mono">${pct3(pat.worst)}</span> &nbsp;
+          best: <span class="g mono">${pct3(pat.best)}</span>
+        </div>
+        <div class="pat-hist">${histBars}</div>
+        <div style="font-size:9px;color:var(--dim);margin-top:3px">
+          Distribution of next-day returns after this setup
+        </div>`;
+      grid.appendChild(el);
+    });
+    allP.appendChild(grid);
+  }
+  c.appendChild(allP);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// STATISTICS TAB
+// ═══════════════════════════════════════════════════════════════════
+function drawStats(c, d) {
+  // Returns + vol
+  const rp = panel('');
+  rp.innerHTML = `
+    <div class="panel-hdr"><span class="panel-title">Returns & movement</span>${srcBadge(d.source)}</div>
+    ${sr('% Up days',    pct2(d.returns?.pct_up_days), cs(d.returns?.pct_up_days-0.5),'pct_up_days')}
+    ${sr('O→C mean/std', `${pct3(d.returns?.o2c_mean)} / ${pct3(d.returns?.o2c_std)}`, cs(d.returns?.o2c_mean),'o2c_mean')}
+    ${sr('O→H mean',     pct3(d.returns?.o2h_mean), 'g','o2h_mean')}
+    ${sr('O→L mean',     pct3(d.returns?.o2l_mean), 'r','o2l_mean')}
+    ${sr('C→C mean/std', `${pct3(d.returns?.c2c_mean)} / ${pct3(d.returns?.c2c_std)}`, cs(d.returns?.c2c_mean))}
+    ${sr('Avg gap',      pct3(d.returns?.gap_mean), cs(d.returns?.gap_mean),'gap_mean')}
+    ${sr('Gap std',      pct3(d.returns?.gap_std), '')}
+    ${sr('Avg MAE',      pct3(d.returns?.mae_mean), 'r','mae_mean')}
+    ${sr('Avg MFE',      pct3(d.returns?.mfe_mean), 'g','mfe_mean')}
+    ${sr('Avg range',    pct3(d.returns?.range_mean), '','range_mean')}
+    ${sr('CVR mean',     rat(d.returns?.cvr_mean), '','cvr_mean')}
+    ${sr('P(close top Q)', pct2(d.returns?.pct_close_top_q), '', 'p_close_top_q')}
+    ${sr('P(close bot Q)', pct2(d.returns?.pct_close_bot_q), '')}
+    ${sr('P(open=low)',  pct2(d.returns?.pct_open_is_low), 'g','open_eq_low')}
+    ${sr('P(open=high)', pct2(d.returns?.pct_open_is_high), 'r','open_eq_high')}
+    <div class="divider"></div>
+    <div class="d" style="font-size:9.5px;margin-bottom:6px;text-transform:uppercase;letter-spacing:.08em">Volatility</div>
+    ${sr('Ann. RV (C→C)', pct2(d.volatility?.rv_ann), '','rv_ann')}
+    ${sr('Parkinson RV',  pct2(d.volatility?.rv_parkinson), '','rv_parkinson')}
+    ${sr('ATR-14 % of price', pct3(d.volatility?.atr14_pct), '','atr14_pct')}
+    ${sr('Vol autocorr (1)', rat(d.volatility?.vol_autocorr1), '','vol_autocorr1')}
+    ${sr('Tail >1σ / 2σ / 3σ', `${pct2(d.volatility?.tail_1s)} / ${pct2(d.volatility?.tail_2s)} / ${pct2(d.volatility?.tail_3s)}`, d.volatility?.tail_2s>0.07?'r':'')}`;
+  c.appendChild(rp);
+
+  // Distribution
+  const dp = panel('');
+  dp.innerHTML = `
+    <div class="panel-hdr"><span class="panel-title">Distribution (O→C)</span>${srcBadge(d.source)}</div>`;
+  const oc = d.distribution?.o2c || {};
+  dp.innerHTML += `
+    ${sr('Mean',    pct3(oc.mean),   cs(oc.mean))}
+    ${sr('Median',  pct3(oc.median), cs(oc.median))}
+    ${sr('Std dev', pct3(oc.std),    '')}
+    ${sr('Skewness',rat(oc.skew),    Math.abs(oc.skew||0)>0.3?'a':'','skew')}
+    ${sr('Kurtosis',rat(oc.kurt),    (oc.kurt||0)>0.5?'a':'','kurt')}
+    ${sr('p1 / p5 / p10', `${pct3(oc.pcts?.p1)} / ${pct3(oc.pcts?.p5)} / ${pct3(oc.pcts?.p10)}`, 'r')}
+    ${sr('p90 / p95 / p99',`${pct3(oc.pcts?.p90)} / ${pct3(oc.pcts?.p95)} / ${pct3(oc.pcts?.p99)}`, 'g')}
+    ${sr('Tail >2σ (exp 4.6%)', pct2(oc.tail_2s), (oc.tail_2s||0)>0.07?'r':'g','tail_2s')}
+    ${sr('Tail >3σ (exp 0.3%)', pct2(oc.tail_3s), (oc.tail_3s||0)>0.01?'r':'g')}
+    <div class="divider"></div>
+    <div class="d" style="font-size:9.5px;margin-bottom:6px;text-transform:uppercase;letter-spacing:.08em">Seasonality</div>
+    <div style="font-size:10px;color:var(--dim);margin-bottom:5px">Avg daily return by day of week</div>
+    <div style="display:flex;gap:4px">
+      ${['Mon','Tue','Wed','Thu','Fri'].map((lbl,i) => {
+        const v = d.distribution?.weekday?.avg?.[i];
+        const col = v==null?'var(--mut)':v>0?'var(--grn)':'var(--red)';
+        return `<div style="flex:1;text-align:center">
+          <div style="font-size:9px;color:var(--dim)">${lbl}</div>
+          <div class="mono" style="font-size:11px;color:${col};margin-top:2px">
+            ${v==null?'—':((v*100>=0?'+':'')+(v*100).toFixed(2)+'%')}</div>
+        </div>`;
+      }).join('')}
+    </div>
+    <div style="margin-top:10px;font-size:10px;color:var(--dim);margin-bottom:5px">Monthly avg return</div>
+    <div style="display:flex;gap:2px;align-items:flex-end;height:50px">
+      ${(d.distribution?.monthly?.labels||[]).map((lbl,i) => {
+        const v = d.distribution?.monthly?.avg?.[i];
+        if (v==null) return '';
+        const pxH = Math.max(Math.abs(v)*8000, 2);
+        const col = v>0?'var(--grn)':'var(--red)';
+        return `<div style="flex:1;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:flex-end">
+          <div title="${lbl}: ${(v*100).toFixed(2)}%"
+            style="width:100%;height:${pxH}px;background:${col};opacity:.7;border-radius:1px 1px 0 0"></div>
+          <div style="font-size:8px;color:var(--dim);margin-top:2px">${lbl.slice(0,1)}</div>
+        </div>`;
+      }).join('')}
+    </div>`;
+  c.appendChild(dp);
+
+  // Histogram (full width)
+  const hp = panel('');
+  hp.className = 'panel span2';
+  hp.innerHTML = `
+    <div class="panel-hdr"><span class="panel-title">Return histogram vs normal fit</span>${srcBadge(d.source)}</div>
+    <canvas id="hist-canvas" height="160" style="width:100%"></canvas>
+    <div style="display:flex;gap:14px;margin-top:6px;font-size:10px">
+      <span><span style="color:var(--grn)">█</span> Positive &nbsp;<span style="color:var(--red)">█</span> Negative</span>
+      <span><span style="color:var(--amb)">╌╌</span> Normal fit</span>
+      <span class="d">Bars = observed daily C→C return frequency</span>
+    </div>`;
+  c.appendChild(hp);
+  requestAnimationFrame(() => drawHist('hist-canvas', d.distribution?.c2c_hist));
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// PROBABILITIES TAB
+// ═══════════════════════════════════════════════════════════════════
+function drawProb(c, d) {
+  const pr = d.probabilities || {};
+
+  const bp = panel('');
+  bp.innerHTML = `
+    <div class="panel-hdr"><span class="panel-title">Unconditional probabilities</span>${srcBadge(d.source)}</div>`;
+  [
+    ['P(close green)',           pr.p_green,          'p_green'],
+    ['P(green after gap up)',    pr.p_green_gap_up,   'gap_up_large'],
+    ['P(green after gap down)',  pr.p_green_gap_dn,   null],
+    ['P(gap up fills)',          pr.p_fill_gap_up,    'p_fill_gap_up'],
+    ['P(gap down fills)',        pr.p_fill_gap_dn,    null],
+    ['P(close top quartile)',    pr.p_close_top_q,    'p_close_top_q'],
+    ['P(close bottom quartile)', pr.p_close_bot_q,    null],
+  ].forEach(([lbl,val,tip]) => bp.appendChild(probBar(lbl, val, tip)));
+  c.appendChild(bp);
+
+  const cp = panel('');
+  cp.innerHTML = `
+    <div class="panel-hdr"><span class="panel-title">Conditional probabilities</span>${srcBadge(d.source)}</div>
+    <table>
+      <tr><th>Setup → P(green close)</th><th>Value</th></tr>
+      ${[
+        ['After up day',       pr.p_green_after_up],
+        ['After down day',     pr.p_green_after_dn],
+        ['Monday',             pr.p_green_mon],
+        ['Friday',             pr.p_green_fri],
+      ].map(([l,v]) => v==null?'':
+        `<tr><td class="d">${l}</td>
+             <td class="mono ${v>0.55?'g':v<0.45?'r':'a'}">${pct2(v)}</td></tr>`
+      ).join('')}
+    </table>
+    <div class="divider"></div>
+    <div class="d" style="font-size:9.5px;margin-bottom:8px;text-transform:uppercase;letter-spacing:.08em">Gap fill matrix</div>
+    <table>
+      <tr>
+        <th>Gap range</th><th>n</th>
+        <th data-tip="p_fill_gap_up" class="has-tip">Fill %</th>
+        <th>Green %</th>
+        <th data-tip="o2c_mean" class="has-tip">Avg O→C</th>
+      </tr>
+      ${(pr.gap_matrix||[]).map(r => `<tr>
+        <td class="d mono">${r.range}</td>
+        <td class="d">${r.n}</td>
+        <td class="mono ${(r.p_fill||0)>0.5?'g':'r'}">${r.p_fill!=null?pct2(r.p_fill):'—'}</td>
+        <td class="mono ${(r.p_green||0)>0.5?'g':'r'}">${pct2(r.p_green)}</td>
+        <td class="mono ${(r.avg_o2c||0)>0?'g':'r'}">${pct3(r.avg_o2c)}</td>
+      </tr>`).join('')}
+    </table>`;
+  c.appendChild(cp);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// REGIME TAB
+// ═══════════════════════════════════════════════════════════════════
+function drawRegime(c, d) {
+  const r = d.regime || {};
+  const dtC = r.day_type_counts || {};
+  const tot = Object.values(dtC).reduce((a,b)=>a+b,0)||1;
+  const DTC = {trend_up:'#2dd4a0',trend_down:'#f5566a',gap_go:'#4d9fff',
+               gap_rev:'#9d70ff',balanced:'#5a6480',weak_bull:'#86efac',weak_bear:'#f99'};
+
+  const dp = panel('');
+  dp.innerHTML = `
+    <div class="panel-hdr"><span class="panel-title">Day type breakdown</span>${srcBadge(d.source)}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+      ${Object.entries(dtC).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`
+        <div style="display:flex;align-items:center;gap:4px;font-size:10.5px">
+          <div style="width:8px;height:8px;border-radius:2px;background:${DTC[k]||'#555'}"></div>
+          <span class="d">${k.replace(/_/g,' ')}</span>
+          <span class="mono">${Math.round(v/tot*100)}%</span>
+        </div>`).join('')}
+    </div>
+    <div style="display:flex;gap:2px;flex-wrap:wrap" id="dt-dots">
+      ${(r.day_types||[]).slice(-150).map((t,i)=>`
+        <div title="${r.dates?.slice(-150)[i]||''}: ${t}"
+          style="width:8px;height:8px;border-radius:1px;cursor:default;
+            background:${DTC[t]||'#555'};opacity:.85;transition:.1s"
+          onmouseenter="this.style.opacity=1;this.style.transform='scale(1.5)'"
+          onmouseleave="this.style.opacity='.85';this.style.transform='scale(1)'">
+        </div>`).join('')}
+    </div>
+    <div class="d" style="font-size:9.5px;margin-top:5px">Last ${Math.min(150,(r.day_types||[]).length)} sessions · hover for date</div>
+    <div class="divider"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:2px">
+      <span class="pill ${pillClass(r.latest_trend)}">Trend: ${r.latest_trend||'—'}</span>
+      <span class="pill ${pillClass(d.volatility?.vol_regime)}" data-tip="vol_regime">Vol: ${d.volatility?.vol_regime||'—'}</span>
+      <span class="pill pill-d">Latest: ${r.latest_day?.replace(/_/g,' ')||'—'}</span>
+    </div>`;
+  c.appendChild(dp);
+
+  // Trend regime history
+  const tp = panel('');
+  const TC = {bull:'var(--grn)',bear:'var(--red)',neutral:'var(--amb)'};
+  tp.innerHTML = `
+    <div class="panel-hdr"><span class="panel-title">Trend regime (50-MA basis)</span>${srcBadge(d.source)}</div>
+    <div style="display:flex;gap:2px;flex-wrap:wrap">
+      ${(r.trend_series||[]).slice(-150).map((t,i)=>`
+        <div title="${r.dates?.slice(-150)[i]||''}: ${t}"
+          style="width:8px;height:8px;border-radius:1px;cursor:default;
+            background:${TC[t]||'#555'};opacity:.8"
+          onmouseenter="this.style.opacity=1;this.style.transform='scale(1.4)'"
+          onmouseleave="this.style.opacity='.8';this.style.transform='scale(1)'">
+        </div>`).join('')}
+    </div>
+    <div style="display:flex;gap:10px;margin-top:8px">
+      ${['bull','neutral','bear'].map(k=>`
+        <span style="display:flex;align-items:center;gap:4px;font-size:10.5px">
+          <div style="width:8px;height:8px;border-radius:2px;background:${TC[k]}"></div>
+          <span class="d">${k} ${Math.round((r.trend_series||[]).filter(x=>x===k).length/Math.max((r.trend_series||[]).length,1)*100)}%</span>
+        </span>`).join('')}
+    </div>`;
+  c.appendChild(tp);
+
+  // Clustering
+  const cl = d.clustering || {};
+  const cp = panel('');
+  if (cl.archetypes?.length) {
+    cp.innerHTML = `
+      <div class="panel-hdr"><span class="panel-title">Day-type clusters (k=${cl.n})</span>${srcBadge(d.source)}</div>
+      <div style="display:flex;flex-direction:column;gap:7px">
+        ${cl.archetypes.map(a=>`
+          <div style="background:var(--sur);border-radius:6px;padding:9px 11px;
+              display:flex;justify-content:space-between;align-items:start">
+            <div>
+              <div style="font-weight:600;font-size:11.5px">${a.label}</div>
+              <div class="d" style="font-size:10.5px;margin-top:2px">
+                ${a.pct}% of days &nbsp;·&nbsp;
+                avg ret: <span class="mono ${(a.avg_o2c||0)>=0?'g':'r'}">${pct3(a.avg_o2c)}</span>
+              </div>
+            </div>
+            <div class="d mono" style="font-size:10.5px;text-align:right">
+              <div>range: ${pct3(a.avg_rng)}</div>
+              <div>CVR: ${rat(a.avg_cvr)}</div>
+            </div>
+          </div>`).join('')}
+      </div>`;
+  } else {
+    cp.innerHTML = `<div class="panel-hdr"><span class="panel-title">Clusters</span></div>
+      <div class="d" style="font-size:11px">Requires ≥25 days.</div>`;
+  }
+  c.appendChild(cp);
+
+  // HMM
+  const hmm = d.hmm || {};
+  const hp = panel('');
+  if (hmm.states?.length) {
+    hp.innerHTML = `
+      <div class="panel-hdr">
+        <span class="panel-title" data-tip="hmm" class="has-tip">HMM regime states</span>
+        <span class="tip-icon" data-tip="hmm">?</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px">
+        ${hmm.states.map((s,i)=>`
+          <div style="background:var(--sur);border-radius:6px;padding:9px;text-align:center">
+            <div class="${['g','a','r'][i]}" style="font-weight:600;font-size:11px">${s.name}</div>
+            <div class="mono" style="font-size:13px;margin-top:3px">${pct2(s.vol)}</div>
+            <div class="d" style="font-size:9.5px">ann. vol</div>
+            <div class="d" style="font-size:9.5px;margin-top:2px">${pct2(s.freq)} of history</div>
+          </div>`).join('')}
+      </div>
+      <div style="font-size:11px">Current state: <span class="pill pill-b">${hmm.current||'—'}</span></div>`;
+  } else {
+    hp.innerHTML = `<div class="panel-hdr"><span class="panel-title" data-tip="hmm">HMM</span></div>
+      <div class="d" style="font-size:11px">Optional: <code style="font-size:10px">pip install hmmlearn</code></div>`;
+  }
+  c.appendChild(hp);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// MONTE CARLO TAB
+// ═══════════════════════════════════════════════════════════════════
+let MC = {n:1000, horizon:21, method:'bootstrap', running:false};
+
+function drawMC(c, d) {
+  const p = document.createElement('div');
+  p.className = 'panel gcenter';
+  p.style.cssText = 'max-width:860px;margin:0 auto';
+  p.innerHTML = `
+    <div class="panel-hdr">
+      <span class="panel-title">Monte Carlo simulation</span>
+      ${srcBadge(d.source)}
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center">
+      <span class="d" style="font-size:10px">Method</span>
+      <div style="display:flex;gap:3px">
+        ${['bootstrap','gbm'].map(m=>`
+          <button class="btn ${MC.method===m?'on':''}" onclick="setMC('method','${m}')">
+            ${m==='bootstrap'?'Historical Bootstrap':'Geometric Brownian Motion'}
+          </button>`).join('')}
+      </div>
+      <span class="d" style="font-size:10px">Horizon</span>
+      ${[5,10,21,42,63].map(h=>`
+        <button class="btn ${MC.horizon===h?'on-sm':''}" onclick="setMC('horizon',${h})">${h}d</button>`).join('')}
+      <span class="d" style="font-size:10px">Paths</span>
+      ${[500,1000,2000].map(n=>`
+        <button class="btn ${MC.n===n?'on-sm':''}" onclick="setMC('n',${n})">${n}</button>`).join('')}
+      <button class="btn on" onclick="runMC()" style="margin-left:8px;padding:4px 18px">▶ Run</button>
+    </div>
+    <canvas id="mc-canvas" height="220" style="width:100%"></canvas>
+    <div id="mc-stats" style="margin-top:12px"></div>
+    <div id="mc-note" class="d" style="font-size:10px;margin-top:8px">
+      Click Run to simulate ${MC.n.toLocaleString()} forward paths over ${MC.horizon} trading days.
+    </div>`;
+  c.appendChild(p);
+  document.getElementById('content').style.display = 'flex';
+  document.getElementById('content').style.justifyContent = 'center';
+}
+
+async function runMC() {
+  if (MC.running) return;
+  MC.running = true;
+  const note = document.getElementById('mc-note');
+  note.textContent = `Simulating ${MC.n.toLocaleString()} paths…`;
+  try {
+    const r = await get(`${API}/api/montecarlo/${enc(S.symbol)}?n=${MC.n}&horizon=${MC.horizon}&method=${MC.method}`);
+    drawMCChart('mc-canvas', r);
+    document.getElementById('mc-stats').innerHTML = `
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
+        ${ms2('P(up at '+MC.horizon+'d)', pct2(r.prob_up), cs(r.prob_up-0.5))}
+        ${ms2('Expected return', pct3(r.exp_ret), cs(r.exp_ret), 'o2c_mean')}
+        ${ms2('VaR 95%', pct3(r.var_95), 'r', 'var95')}
+        ${ms2('CVaR 95%', pct3(r.cvar_95), 'r', 'cvar95')}
+      </div>`;
+    note.textContent = `${MC.n.toLocaleString()} paths · ${MC.method} · ${MC.horizon}d horizon`;
+  } catch(e) {
+    note.textContent = '❌ ' + e.message;
+  }
+  MC.running = false;
+}
+
+function setMC(key, val) {
+  MC[key] = val;
+  if (S.tab === 'mc') renderAll();
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// LIVE INFERENCE
+// ═══════════════════════════════════════════════════════════════════
+let _liveOn = false;
+
+function toggleLive() {
+  _liveOn = !_liveOn;
+  S.live = _liveOn;
+  const btn = document.getElementById('live-btn');
+  btn.className = 'btn ' + (_liveOn ? 'live-on' : '');
+  btn.innerHTML = _liveOn
+    ? '<span class="ldot"></span> LIVE'
+    : '● LIVE';
+
+  if (_liveOn) { pollLive(); _liveTimer = setInterval(pollLive, 10000); }
+  else          { clearInterval(_liveTimer); S.liveData = null; }
+
+  const lp = document.getElementById('live-panel');
+  if (lp) drawLiveInner(lp, S.liveData);
+}
+
+async function pollLive() {
+  if (!_liveOn) return;
+  try {
+    const q = await get(`${API}/api/quote/${enc(S.symbol)}`);
+    S.quote = q;
+    const prEl = document.querySelector('#price-chart')?.parentElement?.querySelector('.live-price');
+
+    const sessionRet = (q.price && q.prev_close)
+      ? (q.price - q.prev_close) / q.prev_close : 0;
+
+    const mins = new Date().getHours() * 60 + new Date().getMinutes();
+    const live = await get(`${API}/api/live/${enc(S.symbol)}?session_ret=${sessionRet.toFixed(6)}&minutes=${Math.max(mins,5)}`);
+    S.liveData = live;
+    const lp = document.getElementById('live-panel');
+    if (lp) drawLiveInner(lp, live);
+  } catch(e) { console.warn('live:', e.message); }
+}
+
+function drawLiveInner(container, live) {
+  if (!_liveOn) {
+    container.innerHTML = `
+      <div class="panel-hdr"><span class="panel-title">Live inference</span></div>
+      <div class="d" style="font-size:11px;padding:8px 0;line-height:1.7">
+        Enable <strong style="color:var(--grn)">● LIVE</strong> mode to stream real-time inference.<br>
+        yfinance polls every 10 seconds. No WebSocket needed.
+      </div>`;
+    return;
+  }
+  if (!live || Object.keys(live).length === 0) {
+    container.innerHTML = `
+      <div class="panel-hdr"><span class="panel-title">Live inference <span class="ldot" style="margin-left:6px"></span></span></div>
+      <div class="loading-text" style="padding:10px 0">Connecting…</div>`;
+    return;
+  }
+  const z = live.zscore || 0;
+  const zCol = Math.abs(z)>2?'var(--red)':Math.abs(z)>1?'var(--amb)':'var(--grn)';
+  container.innerHTML = `
+    <div class="panel-hdr">
+      <span class="panel-title">Live inference</span>
+      <span class="ldot"></span>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+      <div class="z-card">
+        <div class="z-sub" data-tip="rv_ann">Session z-score</div>
+        <div class="z-val" style="color:${zCol}">${z!=null?(z>0?'+':'')+z.toFixed(2)+'σ':'—'}</div>
+        <div class="z-sub mono">${live.session_pct!=null?(live.session_pct>0?'+':'')+live.session_pct.toFixed(2)+'%':''}</div>
+      </div>
+      <div class="z-card">
+        <div class="z-sub" data-tip="p_green">P(close green)</div>
+        <div class="z-val">${live.p_green!=null?Math.round(live.p_green*100)+'%':'—'}</div>
+        <div style="height:4px;background:var(--faint);border-radius:2px;margin-top:5px;overflow:hidden">
+          <div style="height:100%;width:${Math.round((live.p_green||0)*100)}%;
+            background:${(live.p_green||0)>0.55?'var(--grn)':(live.p_green||0)<0.45?'var(--red)':'var(--amb)'};
+            border-radius:2px;transition:width .4s"></div>
+        </div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+      <div class="z-card">
+        <div class="z-sub">P(trend day)</div>
+        <div style="font-size:16px;font-family:monospace;font-weight:600;color:var(--amb);margin-top:3px">
+          ${live.p_trend!=null?Math.round(live.p_trend*100)+'%':'—'}</div>
+      </div>
+      <div class="z-card">
+        <div class="z-sub">P(mean reversion)</div>
+        <div style="font-size:16px;font-family:monospace;font-weight:600;color:var(--blu);margin-top:3px">
+          ${live.p_reversion!=null?Math.round(live.p_reversion*100)+'%':'—'}</div>
+      </div>
+    </div>
+    ${(live.lines||[]).map(l=>`
+      <div class="signal-line"><span class="arr">›</span>
+        <span class="d" style="font-size:11px">${l}</span></div>`).join('')}
+    <div class="d" style="font-size:9.5px;margin-top:8px">
+      Percentile rank: ${live.pct_rank!=null?Math.round(live.pct_rank*100)+'th':'—'} of historical moves
+    </div>`;
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// SUB-RENDERERS
+// ═══════════════════════════════════════════════════════════════════
+function drawTodaySetupsMini(container, setups) {
+  container.innerHTML = `
+    <div class="panel-hdr"><span class="panel-title">Today's active setups</span></div>`;
+  if (!setups.length) {
+    container.innerHTML += `<div class="d" style="font-size:11px">No strong setups detected.</div>`;
+    return;
+  }
+  setups.slice(0,3).forEach(s => {
+    const sc = s.signal==='bullish'?'g':s.signal==='bearish'?'r':'a';
+    container.innerHTML += `
+      <div style="background:var(--sur);border-radius:6px;padding:8px 10px;margin-bottom:6px">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span style="font-size:11px;font-weight:600" class="${sc}" data-tip="${s.setup_id}">${s.label}</span>
+          <span class="tip-icon" data-tip="${s.setup_id}">?</span>
+        </div>
+        <div style="display:flex;gap:12px;margin-top:4px;font-size:10.5px">
+          <span class="d">Next-day avg: <span class="mono ${sc}">${s.avg_fwd_ret!=null?(s.avg_fwd_ret>0?'+':'')+(s.avg_fwd_ret*100).toFixed(2)+'%':'—'}</span></span>
+          <span class="d">Win rate: <span class="mono">${s.win_rate!=null?Math.round(s.win_rate*100)+'%':'—'}</span></span>
+          <span class="d">n=${s.n}</span>
+        </div>
+      </div>`;
+  });
+  if (setups.length > 3) {
+    container.innerHTML += `<div class="d" style="font-size:10px;text-align:center;padding:4px">
+      +${setups.length-3} more · see Patterns tab</div>`;
+  }
+}
+
+function drawToD(container, tod) {
+  container.innerHTML = `<div class="panel-hdr"><span class="panel-title">Time-of-day profile</span></div>`;
+  if (!tod?.minutes?.length) {
+    container.innerHTML += `<div class="d" style="font-size:11px">
+      Available with intraday intervals (1m/5m/15m/30m/1h).</div>`;
+    return;
+  }
+  container.innerHTML += `<canvas id="tod-canvas" height="90" style="width:100%;display:block"></canvas>
+    <div style="font-size:9.5px;color:var(--dim);margin-top:4px">
+      Avg return per minute-of-day · <span style="color:var(--grn)">green=up</span> <span style="color:var(--red)">red=down</span>
+    </div>`;
+  requestAnimationFrame(() => {
+    const canvas = document.getElementById('tod-canvas');
+    if (!canvas) return;
+    canvas.width = canvas.offsetWidth;
+    const W = canvas.width, H = 90, ctx = canvas.getContext('2d');
+    const ret = tod.avg_ret;
+    const bw  = W / ret.length;
+    const maxA= Math.max(...ret.map(v=>Math.abs(v||0)), 1e-7);
+    ctx.clearRect(0,0,W,H);
+    ret.forEach((v,i) => {
+      if (v==null) return;
+      const h2  = (Math.abs(v)/maxA)*(H/2-4);
+      const x   = i*bw;
+      const y   = v>=0 ? H/2-h2 : H/2;
+      ctx.fillStyle = v>=0?'rgba(45,212,160,.7)':'rgba(245,86,106,.7)';
+      ctx.fillRect(x, y, Math.max(bw-1,1), h2);
+    });
+    ctx.beginPath(); ctx.moveTo(0,H/2); ctx.lineTo(W,H/2);
+    ctx.strokeStyle='var(--bor)'; ctx.lineWidth=1; ctx.stroke();
+    ctx.fillStyle='#5a6480'; ctx.font='8px monospace'; ctx.textAlign='center';
+    tod.minutes.forEach((m,i) => {
+      if (i%6===0) ctx.fillText(m, i*bw+bw/2, H-1);
+    });
+  });
+}
+
+function drawProbMini(container, p, source) {
+  container.innerHTML = `
+    <div class="panel-hdr"><span class="panel-title">Probabilities</span>${srcBadge(source)}</div>`;
+  [
+    ['P(close green)',        p.p_green,       'p_green'],
+    ['P(green after gap up)', p.p_green_gap_up,'gap_up_large'],
+    ['P(green after gap dn)', p.p_green_gap_dn, null],
+    ['P(gap up fills)',       p.p_fill_gap_up, 'p_fill_gap_up'],
+    ['P(close top quartile)', p.p_close_top_q, 'p_close_top_q'],
+  ].forEach(([l,v,tip]) => container.appendChild(probBar(l,v,tip)));
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// PRICE CHART (TradingView Lightweight)
+// ═══════════════════════════════════════════════════════════════════
+function initChart(d) {
+  const el = document.getElementById('price-chart');
+  if (!el) return;
+  const chart = LightweightCharts.createChart(el, {
+    width:  el.clientWidth,
+    height: 290,
+    layout: {background:{type:'Solid',color:'#141820'}, textColor:'#5a6480', fontSize:11},
+    grid:   {vertLines:{color:'#1c2235'}, horzLines:{color:'#1c2235'}},
+    crosshair:{mode:1},
+    rightPriceScale:{borderColor:'#1c2235'},
+    timeScale:{borderColor:'#1c2235', timeVisible:true},
+  });
+
+  const candles = chart.addCandlestickSeries({
+    upColor:'#2dd4a0', downColor:'#f5566a',
+    borderUpColor:'#2dd4a0', borderDownColor:'#f5566a',
+    wickUpColor:'#2dd4a0', wickDownColor:'#f5566a',
+  });
+
+  const bars = d.returns.dates.map((date,i) => ({
+    time:  date,
+    open:  d.returns.opens[i],
+    high:  d.returns.highs[i],
+    low:   d.returns.lows[i],
+    close: d.returns.closes[i],
+  })).filter(b => b.open && b.close);
+
+  candles.setData(bars);
+
+  const vol = chart.addHistogramSeries({
+    color:'#4d9fff30', priceFormat:{type:'volume'},
+    priceScaleId:'v', scaleMargins:{top:.85,bottom:0},
+  });
+  vol.setData(d.returns.dates.map((date,i) => ({
+    time: date, value: d.returns.volumes[i]||0,
+    color: (d.returns.closes[i]||0)>=(d.returns.opens[i]||0)?'#2dd4a030':'#f5566a30',
+  })).filter(v=>v.value>0));
+
+  chart.timeScale().fitContent();
+  _chart = chart;
+  new ResizeObserver(() => chart.applyOptions({width:el.clientWidth})).observe(el);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// CANVAS CHARTS
+// ═══════════════════════════════════════════════════════════════════
+function drawHist(id, hist) {
+  const canvas = document.getElementById(id);
+  if (!canvas||!hist?.bins?.length) return;
+  canvas.width = canvas.offsetWidth||600;
+  canvas.height = 160;
+  const W=canvas.width, H=canvas.height, ctx=canvas.getContext('2d');
+  const pad={t:8,r:8,b:28,l:40};
+  const bins=hist.bins, cnts=hist.counts, norm=hist.normal;
+  const maxC=Math.max(...cnts,...norm)*1.08;
+  const bw=(W-pad.l-pad.r)/bins.length;
+  ctx.clearRect(0,0,W,H);
+  bins.forEach((b,i)=>{
+    const h=(cnts[i]/maxC)*(H-pad.t-pad.b);
+    ctx.fillStyle=b<0?'rgba(245,86,106,.75)':'rgba(45,212,160,.75)';
+    ctx.fillRect(pad.l+i*bw, H-pad.b-h, Math.max(bw-1,1), h);
+  });
+  ctx.beginPath(); ctx.strokeStyle='#f5b942'; ctx.lineWidth=1.5;
+  bins.forEach((b,i)=>{
+    const x=pad.l+(i+.5)*bw, y=H-pad.b-(norm[i]/maxC)*(H-pad.t-pad.b);
+    i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+  }); ctx.stroke();
+  ctx.fillStyle='#5a6480'; ctx.font='8.5px monospace'; ctx.textAlign='center';
+  const step=Math.ceil(bins.length/8);
+  bins.forEach((b,i)=>{ if(i%step===0) ctx.fillText((b*100).toFixed(1)+'%',pad.l+(i+.5)*bw,H-pad.b+11);});
+  ctx.textAlign='right'; ctx.font='8px monospace';
+  [0,Math.round(maxC*.5),Math.round(maxC)].forEach(v=>{
+    const y=H-pad.b-(v/maxC)*(H-pad.t-pad.b);
+    ctx.fillText(v,pad.l-3,y+3);
+    ctx.beginPath(); ctx.strokeStyle='rgba(255,255,255,.04)'; ctx.lineWidth=1;
+    ctx.moveTo(pad.l,y); ctx.lineTo(W-pad.r,y); ctx.stroke();
+  });
+}
+
+function drawMCChart(id, mc) {
+  const canvas=document.getElementById(id);
+  if(!canvas||!mc?.percentiles) return;
+  canvas.width=canvas.offsetWidth||800; canvas.height=220;
+  const W=canvas.width, H=canvas.height, ctx=canvas.getContext('2d');
+  const pad={t:10,r:20,b:28,l:60};
+  const n=mc.horizon+1, pw=(W-pad.l-pad.r)/(n-1);
+  const p=mc.percentiles;
+  const allV=[...p.p5,...p.p95];
+  const minY=Math.min(...allV)*.996, maxY=Math.max(...allV)*1.004;
+  const xAt=i=>pad.l+i*pw, yAt=v=>H-pad.b-(v-minY)/(maxY-minY)*(H-pad.t-pad.b);
+  ctx.clearRect(0,0,W,H);
+  const band=(lo,hi,col)=>{
+    ctx.beginPath();
+    p[lo].forEach((v,i)=>i===0?ctx.moveTo(xAt(i),yAt(v)):ctx.lineTo(xAt(i),yAt(v)));
+    [...p[hi]].reverse().forEach((v,i)=>ctx.lineTo(xAt(n-1-i),yAt(v)));
+    ctx.closePath(); ctx.fillStyle=col; ctx.fill();
+  };
+  band('p5','p95','rgba(77,159,255,.07)');
+  band('p25','p75','rgba(77,159,255,.18)');
+  (mc.sample_paths||[]).slice(0,7).forEach(path=>{
+    ctx.beginPath();
+    path.forEach((v,i)=>i===0?ctx.moveTo(xAt(i),yAt(v)):ctx.lineTo(xAt(i),yAt(v)));
+    ctx.strokeStyle='rgba(77,159,255,.12)'; ctx.lineWidth=.7; ctx.stroke();
+  });
+  [['p5','#5a6480',1],['p95','#5a6480',1],['p25','#f5b942',1],['p75','#f5b942',1],['p50','#4d9fff',2]].forEach(([k,col,w])=>{
+    ctx.beginPath();
+    p[k].forEach((v,i)=>i===0?ctx.moveTo(xAt(i),yAt(v)):ctx.lineTo(xAt(i),yAt(v)));
+    ctx.strokeStyle=col; ctx.lineWidth=w; ctx.stroke();
+  });
+  const S0y=yAt(mc.price);
+  ctx.beginPath(); ctx.moveTo(pad.l,S0y); ctx.lineTo(W-pad.r,S0y);
+  ctx.strokeStyle='rgba(255,255,255,.1)'; ctx.setLineDash([4,4]); ctx.lineWidth=1; ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle='#5a6480'; ctx.font='8.5px monospace'; ctx.textAlign='center';
+  ctx.fillText('Now',pad.l,H-4);
+  ctx.fillText('Day '+mc.horizon,xAt(n-1),H-4);
+  ctx.textAlign='right';
+  [minY,(minY+maxY)/2,maxY].forEach(v=>ctx.fillText(v.toFixed(0),pad.l-3,yAt(v)+4));
+  ctx.textAlign='left'; ctx.font='8px sans-serif'; ctx.fillStyle='#5a6480';
+  ctx.fillText('p5/p95 ─── p25/p75 ─── Median',pad.l,pad.t+8);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// SETTINGS
+// ═══════════════════════════════════════════════════════════════════
+const KEY_DEFS = [
+  {id:'alpha_vantage_api_key',label:'Alpha Vantage',   help:'Free 25 req/day — indicators, news',url:'https://alphavantage.co/support/#api-key'},
+  {id:'alpaca_api_key',       label:'Alpaca API Key',  help:'Free — US live quotes',             url:'https://alpaca.markets'},
+  {id:'alpaca_secret_key',    label:'Alpaca Secret',   help:'Alpaca secret key',                 url:'https://alpaca.markets'},
+  {id:'dhan_client_id',       label:'DHAN Client ID',  help:'Indian live data',                  url:'https://dhanhq.co'},
+  {id:'dhan_access_token',    label:'DHAN Token',      help:'30-day expiry',                     url:'https://dhanhq.co'},
+];
+
+async function openSettings() {
+  document.getElementById('settings-modal').classList.add('open');
+  try {
+    const r = await get(`${API}/api/config/keys`);
+    document.getElementById('key-status').innerHTML = r.keys.map(k=>
+      `<span class="pill ${k.has_value?'pill-g':'pill-d'}">
+        ${k.has_value?'●':'○'} ${k.key.replace(/_API_KEY|_SECRET_KEY|_ACCESS_TOKEN|_CLIENT_ID/,'').toLowerCase()}
+      </span>`).join('');
+  } catch {}
+  const fields = document.getElementById('key-fields');
+  fields.innerHTML = '';
+  KEY_DEFS.forEach(f => {
+    fields.innerHTML += `
+      <div>
+        <div style="display:flex;justify-content:space-between;margin-bottom:3px">
+          <label style="font-size:11px;font-weight:500">${f.label}</label>
+          <a href="${f.url}" target="_blank" style="font-size:10px;color:var(--blu)">${f.help} ↗</a>
+        </div>
+        <input type="password" id="kf_${f.id}" placeholder="Paste key…"
+          style="width:100%" oninput="_kv['${f.id}']=this.value">
+      </div>`;
+  });
+}
+
+function closeSettings() {
+  document.getElementById('settings-modal').classList.remove('open');
+}
+
+async function saveKeys() {
+  const btn = document.getElementById('save-btn');
+  btn.textContent='Saving…';
+  try {
+    const payload = {persist:document.getElementById('persist-cb').checked, ..._kv};
+    await fetch(`${API}/api/config/keys`,{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)
+    });
+    btn.textContent='✓ Saved!';
+    setTimeout(()=>{btn.textContent='Save Keys'},2000);
+  } catch {
+    btn.textContent='❌ Error';
+    setTimeout(()=>{btn.textContent='Save Keys'},2000);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// SEARCH
+// ═══════════════════════════════════════════════════════════════════
+const siEl = document.getElementById('si');
+const sdEl = document.getElementById('sd');
+
+siEl.addEventListener('input', e => {
+  clearTimeout(_searchTimer);
+  const q = e.target.value.trim();
+  if (!q) { sdEl.style.display='none'; return; }
+  _searchTimer = setTimeout(async () => {
+    try {
+      const r = await get(`${API}/api/search?q=${enc(q)}`);
+      if (!r.results?.length) { sdEl.style.display='none'; return; }
+      sdEl.innerHTML = r.results.map(x => `
+        <div class="si" onclick="pickSym('${x.s}')">
+          <span class="ss">${x.s}</span>
+          <span class="sn">${x.n}</span>
+          <span class="pill ${x.m==='IN'?'pill-a':'pill-b'}" style="font-size:8.5px">${x.m}</span>
+        </div>`).join('');
+      sdEl.style.display='block';
+    } catch {}
+  }, 200);
+});
+
+siEl.addEventListener('keydown', e => {
+  if (e.key==='Enter') { pickSym(siEl.value.trim()); sdEl.style.display='none'; }
+  if (e.key==='Escape') sdEl.style.display='none';
+});
+document.addEventListener('click', e => {
+  if (!document.getElementById('sw').contains(e.target)) sdEl.style.display='none';
+});
+
+async function pickSym(raw) {
+  sdEl.style.display='none';
+  try {
+    const r = await get(`${API}/api/resolve/${enc(raw)}`);
+    S.symbol = r.symbol;
+  } catch { S.symbol = raw.toUpperCase(); }
+  siEl.value = S.symbol;
+  if (_liveOn) { clearInterval(_liveTimer); S.liveData=null; }
+  load();
+  if (_liveOn) { pollLive(); _liveTimer=setInterval(pollLive,10000); }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// INTERVAL / PERIOD CONTROLS  — hard cap enforced in UI
+// ═══════════════════════════════════════════════════════════════════
+document.getElementById('iv-btns').addEventListener('click', e => {
+  const btn = e.target.closest('[data-iv]');
+  if (!btn) return;
+  S.interval = btn.dataset.iv;
+  const maxDays = parseInt(btn.dataset.max) || 365;
+
+  document.querySelectorAll('#iv-btns [data-iv]').forEach(b => b.classList.remove('on'));
+  btn.classList.add('on');
+
+  // Hard-cap period buttons
+  document.querySelectorAll('#pd-btns [data-days]').forEach(b => {
+    const d = parseInt(b.dataset.days);
+    if (d > maxDays) { b.disabled=true; b.classList.add('btn'); b.style.opacity='.3'; }
+    else              { b.disabled=false; b.style.opacity=''; }
+  });
+
+  // Cap current days
+  if (S.days > maxDays) {
+    S.days = maxDays;
+    document.querySelectorAll('#pd-btns [data-days]').forEach(b => {
+      b.classList.toggle('on', parseInt(b.dataset.days)===S.days);
+    });
+  }
+
+  // Show note about max
+  const note = document.getElementById('iv-note');
+  if (maxDays < 9999) {
+    note.textContent = `Max ${maxDays}d for ${S.interval}`;
+    note.style.display='';
+  } else {
+    note.style.display='none';
+  }
+
+  load();
+});
+
+document.getElementById('pd-btns').addEventListener('click', e => {
+  const btn = e.target.closest('[data-days]');
+  if (!btn || btn.disabled) return;
+  S.days = parseInt(btn.dataset.days);
+  S.fromDate = S.toDate = null;
+  document.getElementById('fd').value = '';
+  document.getElementById('td').value = '';
+  document.querySelectorAll('#pd-btns [data-days]').forEach(b => b.classList.remove('on'));
+  btn.classList.add('on');
+  load();
+});
+
+document.getElementById('fd').addEventListener('change', e => {
+  S.fromDate = e.target.value || null;
+  if (S.fromDate) document.querySelectorAll('#pd-btns [data-days]').forEach(b=>b.classList.remove('on'));
+  load();
+});
+document.getElementById('td').addEventListener('change', e => {
+  S.toDate = e.target.value || null;
+  load();
+});
+
+// ═══════════════════════════════════════════════════════════════════
+// TAB SWITCHING
+// ═══════════════════════════════════════════════════════════════════
+const TABS = ['overview','patterns','stats','prob','regime','mc'];
+function setTab(t) {
+  S.tab = t;
+  document.querySelectorAll('.tab').forEach((el,i) => el.classList.toggle('on', TABS[i]===t));
+  document.getElementById('content').style.display='grid';
+  document.getElementById('content').style.justifyContent='';
+  renderAll();
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// DOM HELPERS
+// ═══════════════════════════════════════════════════════════════════
+function panel(title) {
+  const d = document.createElement('div');
+  d.className = 'panel';
+  if (title) d.innerHTML = `<div class="panel-hdr"><span class="panel-title">${title}</span></div>`;
+  return d;
+}
+
+function sr(key, val, cls, tip) {
+  const tipAttr = tip ? `data-tip="${tip}"` : '';
+  const tipIcon = tip ? `<span class="tip-icon" data-tip="${tip}">?</span>` : '';
+  return `<div class="sr">
+    <span class="k ${tipAttr?'has-tip':''}" ${tipAttr}>${key}${tipIcon}</span>
+    <span class="v ${cls||''}">${val}</span>
+  </div>`;
+}
+
+function ms(label, value, cls, tip) {
+  const ti = tip ? `data-tip="${tip}"` : '';
+  return `<div class="ms">
+    <div class="ms-lbl ${ti?'has-tip':''}" ${ti}>${label}${tip?`<span class="tip-icon" data-tip="${tip}" style="margin-left:4px">?</span>`:''}
+    </div>
+    <div class="ms-val ${cls||''}">${value}</div>
+  </div>`;
+}
+
+function ms2(label, value, cls, tip) {
+  return `<div class="ms">
+    <div class="ms-lbl">${label}${tip?`<span class="tip-icon" data-tip="${tip}" style="margin-left:4px">?</span>`:''}</div>
+    <div class="ms-val ${cls||''}">${value}</div>
+  </div>`;
+}
+
+function probBar(label, val, tip) {
+  const pct = Math.round((val||0)*100);
+  const col  = pct>55?'#2dd4a0':pct<45?'#f5566a':'#f5b942';
+  const tipA = tip ? `data-tip="${tip}"` : '';
+  const tipI = tip ? `<span class="tip-icon" data-tip="${tip}">?</span>` : '';
+  const div = document.createElement('div');
+  div.className = 'pb';
+  div.innerHTML = `
+    <span class="pb-lbl ${tip?'has-tip':''}" ${tipA}>${label}${tipI}</span>
+    <div class="pb-wrap"><div class="pb-fill" style="width:${pct}%;background:${col}"></div></div>
+    <span class="pb-val" style="color:${col}">${pct}%</span>`;
+  return div;
+}
+
+function pillClass(v) {
+  const m={bull:'pill-g',bear:'pill-r',neutral:'pill-a',low:'pill-g',
+            compressed:'pill-b',expanded:'pill-r',normal:'pill-d',high:'pill-r',medium:'pill-a'};
+  return m[(v||'').toLowerCase()]||'pill-d';
+}
+
+function cs(v) { return v==null?'':v>0?'g':v<0?'r':''; }
+function fp(v) { if(!v) return '—'; return v>=100?v.toFixed(2):v>=1?v.toFixed(3):v.toFixed(4); }
+function pct2(v) { return v==null?'—':(v*100).toFixed(2)+'%'; }
+function pct3(v) { return v==null?'—':(v*100).toFixed(3)+'%'; }
+function rat(v)  { return v==null?'—':v.toFixed(3); }
+
+// ═══════════════════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════════════════
+const initialLoading = document.createElement('div');
+initialLoading.className='panel spana';
+initialLoading.style.cssText='grid-column:1/-1;display:flex;align-items:center;justify-content:center;min-height:300px';
+initialLoading.innerHTML='<span class="loading-text">Loading SPY…</span>';
+document.getElementById('content').appendChild(initialLoading);
+document.getElementById('content').className='g3';
+
+load();
+</script>
+</body>
+</html>
